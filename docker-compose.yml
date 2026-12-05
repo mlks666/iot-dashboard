@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # 1. EMQX 消息服务器
+  emqx:
+    image: emqx/emqx:5.3.0
+    container_name: iot-emqx
+    ports:
+      - "1883:1883"   # MQTT 协议端口
+      - "8083:8083"   # WebSocket 端口
+      - "18083:18083" # Dashboard 管理后台端口
+    environment:
+      - EMQX_DASHBOARD__DEFAULT_PASSWORD=public
+    volumes:
+      - emqx_data:/opt/emqx/data
+    restart: unless-stopped
+
+  # 2. MySQL 数据库
+  mysql:
+    image: mysql:8.0
+    container_name: iot-mysql
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root123
+      - MYSQL_DATABASE=iot_platform
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+
+  # 3. Redis 缓存
+  redis:
+    image: redis:7.2-alpine
+    container_name: iot-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  emqx_data:
+  mysql_data:
+  redis_data:
