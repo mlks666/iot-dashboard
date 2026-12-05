@@ -1,9 +1,12 @@
+# python
+venv/
 __pycache__/
-*.pyc
+*.env
 .env
+# node
 node_modules/
-dist/
-build/
-*.log
-.DS_Store
-.venv/
+npm-debug.log
+# docker
+.dockerignore
+# 编辑器
+.vscode/
