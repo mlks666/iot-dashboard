@@ -19,5 +19,14 @@ CREATE TABLE IF NOT EXISTS telemetry (
     FOREIGN KEY (device_id) REFERENCES devices(id)
 );
 
+-- 3. 告警表：存储设备异常事件
+CREATE TABLE IF NOT EXISTS alerts (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    device_id VARCHAR(50),
+    alert_type VARCHAR(50),
+    message VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 插入一条测试设备数据
 INSERT IGNORE INTO devices (id, name, status) VALUES ('device_001', '温湿度传感器 01', 'online');

@@ -6,6 +6,15 @@ import './App.css'
 const API_BASE_URL = 'http://127.0.0.1:8000'
 const REFRESH_INTERVAL = 3000
 
+async function getWithLatency(path) {
+  const startedAt = performance.now()
+  try {
+    return await axios.get(`${API_BASE_URL}${path}`)
+  } finally {
+    console.log(`API 延迟 ${path}: ${(performance.now() - startedAt).toFixed(2)} ms`)
+  }
+}
+
 function formatTime(value) {
   const date = new Date(value.includes('T') ? value : value.replace(' ', 'T'))
   return Number.isNaN(date.getTime())
@@ -33,25 +42,27 @@ function App() {
 
       try {
         const [statRes, historyRes] = await Promise.all([
-          axios.get(`${API_BASE_URL}/api/stat`),
-          axios.get(`${API_BASE_URL}/api/history/device_001`),
+          getWithLatency('/api/stat'),
+          getWithLatency('/api/history/device_001'),
         ])
 
         if (!active) return
 
-        setStats(statRes.data)
-        const historyData = [...historyRes.data.data].sort(
-          (a, b) => new Date(a.time.replace(' ', 'T')) - new Date(b.time.replace(' ', 'T')),
-        )
+        setStats({
+          total_devices: statRes.data.total_devices,
+          online_devices: statRes.data.online_devices,
+        })
+        const historyData = historyRes.data.data
 
         if (historyData.length > 0) {
-          const latest = historyData[historyData.length - 1]
+          const latest = historyData[0]
           setLatestData({
             temperature: latest.temperature,
             humidity: latest.humidity,
           })
         }
 
+        const chartHistory = [...historyData].reverse()
         chart.setOption({
           backgroundColor: 'transparent',
           animationDuration: 500,
@@ -65,7 +76,7 @@ function App() {
           xAxis: {
             type: 'category',
             boundaryGap: false,
-            data: historyData.map((item) => formatTime(item.time)),
+            data: chartHistory.map((item) => formatTime(item.time)),
             axisLabel: { color: '#75849b' },
             axisLine: { lineStyle: { color: '#25354a' } },
             axisTick: { show: false },
@@ -75,7 +86,7 @@ function App() {
             axisLabel: { color: '#75849b' },
             splitLine: { lineStyle: { color: '#1d2b3d' } },
           },
-          graphic: historyData.length
+          graphic: chartHistory.length
             ? []
             : [{
                 type: 'text',
@@ -89,7 +100,7 @@ function App() {
               type: 'line',
               smooth: true,
               showSymbol: false,
-              data: historyData.map((item) => item.temperature),
+              data: chartHistory.map((item) => item.temperature),
               itemStyle: { color: '#42e8c2' },
               lineStyle: { width: 3 },
               areaStyle: { color: 'rgba(66, 232, 194, 0.12)' },
@@ -99,7 +110,7 @@ function App() {
               type: 'line',
               smooth: true,
               showSymbol: false,
-              data: historyData.map((item) => item.humidity),
+              data: chartHistory.map((item) => item.humidity),
               itemStyle: { color: '#6ca8ff' },
               lineStyle: { width: 3 },
               areaStyle: { color: 'rgba(108, 168, 255, 0.10)' },

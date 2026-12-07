@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 import database
 from mqtt_client import start_mqtt
@@ -22,6 +23,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="IoT Dashboard API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")
@@ -31,18 +42,31 @@ async def health_check():
 
 @app.get("/api/stat")
 async def get_stat():
-    online_count = 0
-    async for _ in database.redis_client.scan_iter(match="device:*:online"):
-        online_count += 1
+    online_device_ids = set()
+    async for key in database.redis_client.scan_iter(match="device:*:online"):
+        online_device_ids.add(key[len("device:"):-len(":online")])
 
     async with database.mysql_pool.acquire() as conn:
         async with conn.cursor() as cur:
+            if online_device_ids:
+                placeholders = ", ".join(["%s"] * len(online_device_ids))
+                await cur.execute(
+                    "UPDATE devices SET status = 'offline' "
+                    f"WHERE (status <> 'offline' OR status IS NULL) "
+                    f"AND id NOT IN ({placeholders})",
+                    tuple(online_device_ids),
+                )
+            else:
+                await cur.execute(
+                    "UPDATE devices SET status = 'offline' "
+                    "WHERE status <> 'offline' OR status IS NULL"
+                )
             await cur.execute("SELECT COUNT(*) FROM devices")
             total_count = (await cur.fetchone())[0]
 
     return {
         "total_devices": total_count,
-        "online_devices": online_count,
+        "online_devices": len(online_device_ids),
     }
 
 
@@ -62,3 +86,26 @@ async def get_history(device_id: str):
         for row in rows
     ]
     return {"device_id": device_id, "data": history}
+
+
+@app.get("/api/alerts")
+async def get_alerts():
+    async with database.mysql_pool.acquire() as conn:
+        async with conn.cursor() as cur:
+            sql = (
+                "SELECT device_id, alert_type, message, created_at FROM alerts "
+                "ORDER BY created_at DESC LIMIT 20"
+            )
+            await cur.execute(sql)
+            rows = await cur.fetchall()
+
+    alerts = [
+        {
+            "device_id": row[0],
+            "type": row[1],
+            "message": row[2],
+            "time": str(row[3]),
+        }
+        for row in rows
+    ]
+    return {"data": alerts}

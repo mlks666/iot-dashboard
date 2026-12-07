@@ -6,7 +6,7 @@ import paho.mqtt.client as mqtt
 BROKER = "127.0.0.1"
 PORT = 1883
 TOPIC = "iot/device/device_001/telemetry"
-CLIENT_ID = "simulator_device_001"
+CLIENT_ID = "device_001"
 
 client = mqtt.Client(client_id=CLIENT_ID)
 
