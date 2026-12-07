@@ -1,0 +1,7 @@
+aiomysql
+cryptography
+fastapi
+paho-mqtt
+python-dotenv
+redis
+uvicorn[standard]
